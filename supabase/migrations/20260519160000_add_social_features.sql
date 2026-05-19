@@ -1,0 +1,1 @@
+-- See MCP migration add_social_features_tables + enable_thread_messages_realtime

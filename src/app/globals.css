@@ -1,0 +1,164 @@
+@import "tailwindcss";
+@plugin "daisyui";
+
+@plugin "daisyui" {
+  themes:
+    light --default,
+    dark --prefersdark,
+    cupcake,
+    bumblebee,
+    emerald,
+    corporate,
+    synthwave,
+    retro,
+    cyberpunk,
+    valentine,
+    halloween,
+    garden,
+    forest,
+    aqua,
+    lofi,
+    pastel,
+    fantasy,
+    wireframe,
+    black,
+    luxury,
+    dracula,
+    cmyk,
+    autumn,
+    business,
+    acid,
+    lemonade,
+    night,
+    coffee,
+    winter,
+    dim,
+    nord,
+    sunset;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--font-sans);
+}
+
+/* Shared card style */
+.app-card {
+  @apply card rounded-2xl border border-base-300/50 bg-base-100 shadow-sm;
+}
+
+/* Page entrance */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: fade-in-up 0.4s ease-out both;
+}
+
+.stat-card-enter {
+  animation: fade-in-up 0.4s ease-out both;
+}
+
+.stat-card-enter:nth-child(1) {
+  animation-delay: 0ms;
+}
+.stat-card-enter:nth-child(2) {
+  animation-delay: 50ms;
+}
+.stat-card-enter:nth-child(3) {
+  animation-delay: 100ms;
+}
+.stat-card-enter:nth-child(4) {
+  animation-delay: 150ms;
+}
+.stat-card-enter:nth-child(5) {
+  animation-delay: 200ms;
+}
+.stat-card-enter:nth-child(6) {
+  animation-delay: 250ms;
+}
+.stat-card-enter:nth-child(7) {
+  animation-delay: 300ms;
+}
+.stat-card-enter:nth-child(8) {
+  animation-delay: 350ms;
+}
+
+@keyframes gentle-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.empty-icon-bounce {
+  animation: gentle-bounce 2.5s ease-in-out infinite;
+}
+
+@keyframes blob-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(12px, -8px) scale(1.05);
+  }
+}
+
+.login-blob {
+  animation: blob-drift 12s ease-in-out infinite;
+}
+
+.btn,
+.tab,
+.card {
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+/* Safe area for iPhone home indicator */
+.btm-nav-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .page-enter,
+  .stat-card-enter,
+  .empty-icon-bounce,
+  .login-blob {
+    animation: none;
+  }
+
+  .btn,
+  .tab,
+  .card {
+    transition: none;
+  }
+}
