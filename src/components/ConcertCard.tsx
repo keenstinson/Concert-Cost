@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Heart, MapPin, Star } from "lucide-react";
-import type { Concert, ConcertSong, LibraryFavorite } from "@/lib/database.types";
+import Link from "next/link";
+import { Heart, MapPin, MessageSquare, Star } from "lucide-react";
+import type { Concert } from "@/lib/database.types";
 import { funRatingAccentClass } from "@/lib/fun-rating";
-import { isFavorited } from "@/lib/library";
 import {
   costPerHour,
   formatCurrency,
@@ -16,69 +16,65 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
 
-type ConcertCardProps = {
-  concert: Concert;
-  songs: ConcertSong[];
-  favorites: LibraryFavorite[];
-  onFavoritesChange?: () => void;
-};
-
-export function ConcertCard({
-  concert,
-  songs,
-  favorites,
-  onFavoritesChange,
-}: ConcertCardProps) {
-  const [busy, setBusy] = useState<string | null>(null);
+export function ConcertCard({ concert }: { concert: Concert }) {
   const total = totalCost(concert);
   const perHour = costPerHour(total, Number(concert.hours_at_event));
   const funPer100 = funPointsPer100(concert.fun_rating, total);
   const categories = getMainCostCategories(concert);
   const accent = funRatingAccentClass(concert.fun_rating);
+  const [favoriting, setFavoriting] = useState<"artist" | "song" | null>(null);
+  const [songPrompt, setSongPrompt] = useState(false);
+  const [customSong, setCustomSong] = useState("");
 
-  const artistFav = isFavorited(favorites, "artist", concert.artist);
-
-  async function toggleFavorite(
+  async function saveFavorite(
     itemType: "artist" | "song",
     name: string,
-    artistName: string | null,
+    artistName?: string,
   ) {
-    const key = `${itemType}:${name}:${artistName ?? ""}`;
-    setBusy(key);
+    setFavoriting(itemType);
     const supabase = createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
+
     if (!user) {
       toast.error("You must be logged in.");
-      setBusy(null);
+      setFavoriting(null);
       return;
     }
 
-    const existing = favorites.find(
-      (f) =>
-        f.item_type === itemType &&
-        f.name.toLowerCase() === name.toLowerCase() &&
-        (itemType === "artist" ||
-          (f.artist_name ?? "").toLowerCase() === (artistName ?? "").toLowerCase()),
-    );
+    const { error } = await supabase.from("library_favorites").insert({
+      user_id: user.id,
+      item_type: itemType,
+      name: name.trim(),
+      artist_name: artistName?.trim() ?? null,
+      source_concert_id: concert.id,
+    });
 
-    if (existing) {
-      await supabase.from("library_favorites").delete().eq("id", existing.id);
-      toast.success("Removed from your library.");
-    } else {
-      await supabase.from("library_favorites").insert({
-        user_id: user.id,
-        item_type: itemType,
-        name,
-        artist_name: artistName,
-        source_concert_id: concert.id,
-      });
-      toast.success("Saved to your library!");
+    setFavoriting(null);
+    setSongPrompt(false);
+    setCustomSong("");
+
+    if (error) {
+      if (error.code === "23505") {
+        toast.error("Already in your favorites.");
+      } else {
+        toast.error(error.message);
+      }
+      return;
     }
 
-    setBusy(null);
-    onFavoritesChange?.();
+    toast.success(
+      itemType === "artist" ? "Artist saved to Favorites." : "Song saved to Favorites.",
+    );
+  }
+
+  function handleFavoriteSong() {
+    if (concert.highlight_song?.trim()) {
+      void saveFavorite("song", concert.highlight_song, concert.artist);
+      return;
+    }
+    setSongPrompt(true);
   }
 
   return (
@@ -86,24 +82,13 @@ export function ConcertCard({
       <div className={`w-1 shrink-0 ${accent}`} aria-hidden />
       <div className="card-body min-w-0 flex-1 gap-3 p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0">
             <h3 className="truncate text-lg font-semibold" title={concert.concert_name}>
               {concert.concert_name}
             </h3>
-            <div className="mt-1 flex items-center gap-2">
-              <p className="truncate text-sm font-medium text-base-content/80">
-                {concert.artist}
-              </p>
-              <button
-                type="button"
-                className={`btn btn-ghost btn-xs btn-circle ${artistFav ? "text-error" : ""}`}
-                onClick={() => toggleFavorite("artist", concert.artist, null)}
-                disabled={busy !== null}
-                aria-label={artistFav ? "Remove artist from library" : "Save artist to library"}
-              >
-                <Heart className={`h-4 w-4 ${artistFav ? "fill-current" : ""}`} />
-              </button>
-            </div>
+            <p className="truncate text-sm font-medium text-base-content/80">
+              {concert.artist}
+            </p>
           </div>
           <div className="badge badge-primary gap-1 shrink-0">
             <Star className="h-3 w-3 fill-current" aria-hidden />
@@ -117,40 +102,14 @@ export function ConcertCard({
             {concert.venue} · {concert.city}, {concert.state}
           </span>
         </p>
-        <p className="text-sm text-base-content/70">{formatDate(concert.concert_date)}</p>
+        <p className="text-sm text-base-content/70">
+          {formatDate(concert.concert_date)}
+        </p>
 
-        {songs.length > 0 && (
-          <div>
-            <p className="mb-1 text-xs font-medium text-base-content/60">Songs you loved</p>
-            <ul className="flex flex-wrap gap-1">
-              {songs.map((song) => {
-                const songFav = isFavorited(
-                  favorites,
-                  "song",
-                  song.song_title,
-                  concert.artist,
-                );
-                return (
-                  <li key={song.id}>
-                    <button
-                      type="button"
-                      className={`badge badge-sm gap-1 ${songFav ? "badge-primary" : "badge-outline"}`}
-                      onClick={() =>
-                        toggleFavorite("song", song.song_title, concert.artist)
-                      }
-                      disabled={busy !== null}
-                    >
-                      <Heart
-                        className={`h-3 w-3 ${songFav ? "fill-current" : ""}`}
-                        aria-hidden
-                      />
-                      {song.song_title}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+        {concert.highlight_song && (
+          <p className="text-sm italic text-base-content/70">
+            Favorite song: {concert.highlight_song}
+          </p>
         )}
 
         <div className="stats stats-vertical w-full bg-base-200/80 shadow-none sm:stats-horizontal">
@@ -162,11 +121,15 @@ export function ConcertCard({
           </div>
           <div className="stat py-2 px-3">
             <div className="stat-title text-xs">Cost per hour</div>
-            <div className="stat-value text-base sm:text-lg">{formatCurrency(perHour)}</div>
+            <div className="stat-value text-base sm:text-lg">
+              {formatCurrency(perHour)}
+            </div>
           </div>
           <div className="stat py-2 px-3">
             <div className="stat-title text-xs">Fun Points per $100</div>
-            <div className="stat-value text-base sm:text-lg">{funPer100.toFixed(2)}</div>
+            <div className="stat-value text-base sm:text-lg">
+              {funPer100.toFixed(2)}
+            </div>
           </div>
         </div>
 
@@ -184,6 +147,68 @@ export function ConcertCard({
           <p className="max-w-prose rounded-lg bg-base-200/80 p-3 text-sm text-base-content/80">
             {concert.notes}
           </p>
+        )}
+
+        <div className="flex flex-wrap gap-2 border-t border-base-300/50 pt-3">
+          <button
+            type="button"
+            className="btn btn-outline btn-xs gap-1"
+            onClick={() => saveFavorite("artist", concert.artist)}
+            disabled={favoriting !== null}
+          >
+            <Heart className="h-3 w-3" aria-hidden />
+            {favoriting === "artist" ? "Saving…" : "Favorite artist"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline btn-xs gap-1"
+            onClick={handleFavoriteSong}
+            disabled={favoriting !== null}
+          >
+            <Heart className="h-3 w-3" aria-hidden />
+            {favoriting === "song" ? "Saving…" : "Favorite song"}
+          </button>
+          {concert.thread_id && (
+            <Link
+              href={`/events/${concert.thread_id}`}
+              className="btn btn-primary btn-xs gap-1"
+            >
+              <MessageSquare className="h-3 w-3" aria-hidden />
+              Community board
+            </Link>
+          )}
+        </div>
+
+        {songPrompt && (
+          <div className="flex flex-wrap items-end gap-2 rounded-lg bg-base-200/80 p-3">
+            <input
+              type="text"
+              className="input input-bordered input-sm flex-1"
+              placeholder="Song title"
+              value={customSong}
+              onChange={(e) => setCustomSong(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                if (!customSong.trim()) {
+                  toast.error("Enter a song title.");
+                  return;
+                }
+                void saveFavorite("song", customSong, concert.artist);
+              }}
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setSongPrompt(false)}
+            >
+              Cancel
+            </button>
+          </div>
         )}
       </div>
     </article>

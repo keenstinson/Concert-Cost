@@ -1,9 +1,9 @@
-import { LibraryView } from "@/components/LibraryView";
+import { FavoritesList } from "@/components/FavoritesList";
 import { PageHeader } from "@/components/PageHeader";
 import type { LibraryFavorite } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function LibraryPage() {
+export default async function FavoritesPage() {
   const supabase = await createClient();
   const { data: favorites } = await supabase
     .from("library_favorites")
@@ -13,10 +13,10 @@ export default async function LibraryPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="My Library"
-        subtitle="Artists and songs you want to remember from your shows."
+        title="Favorites"
+        subtitle="Artists and songs you have saved from your shows."
       />
-      <LibraryView initialFavorites={(favorites ?? []) as LibraryFavorite[]} />
+      <FavoritesList initialFavorites={(favorites ?? []) as LibraryFavorite[]} />
     </div>
   );
 }

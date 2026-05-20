@@ -6,9 +6,9 @@ import { createClient } from "@/lib/supabase/client";
 import { FormField } from "@/components/forms/FormField";
 import { FunRatingPicker } from "@/components/forms/FunRatingPicker";
 import { formatCurrency, totalCost } from "@/lib/metrics";
-import { parseSongLines } from "@/lib/songs";
 import type { ConcertInsert } from "@/lib/database.types";
 import type { CostFields } from "@/lib/metrics";
+import { findOrCreateThread } from "@/lib/threads";
 
 const emptyCosts: CostFields = {
   ticket_cost: 0,
@@ -31,7 +31,8 @@ const initialForm = {
   distance_from_home: "",
   hours_at_event: "",
   notes: "",
-  songs_text: "",
+  highlight_song: "",
+  link_community_board: false,
   fun_rating: 7,
   ...Object.fromEntries(
     Object.keys(emptyCosts).map((k) => [k, "0"]),
@@ -72,7 +73,7 @@ export function AddConcertForm() {
 
   const liveTotal = totalCost(costs);
 
-  function updateField(name: string, value: string | number) {
+  function updateField(name: string, value: string | number | boolean) {
     setForm((prev) => ({ ...prev, [name]: value }));
     setFieldError(null);
   }
@@ -101,6 +102,30 @@ export function AddConcertForm() {
       return;
     }
 
+    let threadId: string | null = null;
+    if (form.link_community_board) {
+      const isUpcoming = form.concert_date >= new Date().toISOString().slice(0, 10);
+      const { threadId: id, error: threadError } = await findOrCreateThread(
+        supabase,
+        user.id,
+        {
+          artist: form.artist,
+          concert_name: form.concert_name,
+          venue: form.venue,
+          city: form.city,
+          state: form.state,
+          concert_date: form.concert_date,
+        },
+        isUpcoming,
+      );
+      if (threadError) {
+        toast.error(threadError);
+        setLoading(false);
+        return;
+      }
+      threadId = id;
+    }
+
     const payload: ConcertInsert = {
       user_id: user.id,
       concert_name: form.concert_name.trim(),
@@ -121,37 +146,21 @@ export function AddConcertForm() {
       other_cost: costs.other_cost,
       fun_rating: form.fun_rating,
       notes: form.notes.trim() || null,
+      highlight_song: form.highlight_song.trim() || null,
+      thread_id: threadId,
     };
 
-    const { data: inserted, error: insertError } = await supabase
+    const { error: insertError } = await supabase
       .from("concerts")
-      .insert(payload)
-      .select("id")
-      .single();
+      .insert(payload);
 
-    if (insertError || !inserted) {
-      setLoading(false);
-      toast.error(insertError?.message ?? "Could not save concert.");
+    setLoading(false);
+
+    if (insertError) {
+      toast.error(insertError.message);
       return;
     }
 
-    const songTitles = parseSongLines(form.songs_text);
-    if (songTitles.length > 0) {
-      const { error: songsError } = await supabase.from("concert_songs").insert(
-        songTitles.map((song_title) => ({
-          concert_id: inserted.id,
-          user_id: user.id,
-          song_title,
-        })),
-      );
-      if (songsError) {
-        setLoading(false);
-        toast.error("Concert saved, but some songs could not be saved.");
-        return;
-      }
-    }
-
-    setLoading(false);
     toast.success("Concert saved! Check your dashboard or add another.");
     setForm(initialForm);
   }
@@ -269,6 +278,19 @@ export function AddConcertForm() {
               />
             </FormField>
             <FormField
+              label="Favorite song from the show"
+              htmlFor="highlight_song"
+              helper="Optional — save to Favorites later from My Concerts"
+            >
+              <input
+                id="highlight_song"
+                className={inputClass}
+                value={form.highlight_song}
+                onChange={(e) => updateField("highlight_song", e.target.value)}
+                disabled={loading}
+              />
+            </FormField>
+            <FormField
               label="Notes"
               htmlFor="notes"
               helper="Optional memories or details"
@@ -282,6 +304,20 @@ export function AddConcertForm() {
                 disabled={loading}
               />
             </FormField>
+            <label className="label cursor-pointer justify-start gap-3">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-primary"
+                checked={form.link_community_board}
+                onChange={(e) =>
+                  updateField("link_community_board", e.target.checked)
+                }
+                disabled={loading}
+              />
+              <span className="label-text">
+                Create or link a community board for this show
+              </span>
+            </label>
           </div>
         </section>
 
@@ -309,27 +345,6 @@ export function AddConcertForm() {
                 </FormField>
               ))}
             </div>
-          </div>
-        </section>
-
-        <section className="app-card shadow-sm">
-          <div className="card-body space-y-4">
-            <h2 className="text-lg font-semibold">Songs you loved</h2>
-            <FormField
-              label="Song list"
-              htmlFor="songs_text"
-              helper="Optional — one song per line"
-            >
-              <textarea
-                id="songs_text"
-                className="textarea textarea-bordered textarea-primary w-full"
-                rows={4}
-                placeholder={"Song One\nSong Two"}
-                value={form.songs_text}
-                onChange={(e) => updateField("songs_text", e.target.value)}
-                disabled={loading}
-              />
-            </FormField>
           </div>
         </section>
 

@@ -9,30 +9,21 @@ import {
   ListMusic,
   LogOut,
   MapPin,
-  MessageSquare,
-  MoreHorizontal,
   PlusCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ThemeSelector } from "@/components/ThemeSelector";
 
-const PRIMARY_NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/add", label: "Add", icon: PlusCircle },
-  { href: "/concerts", label: "Concerts", icon: ListMusic },
+const NAV = [
+  { href: "/dashboard", label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
+  { href: "/add", label: "Add Concert", shortLabel: "Add", icon: PlusCircle },
+  { href: "/concerts", label: "My Concerts", shortLabel: "Shows", icon: ListMusic },
+  { href: "/favorites", label: "Favorites", shortLabel: "Favs", icon: Heart },
+  { href: "/nearby", label: "Nearby", shortLabel: "Nearby", icon: MapPin },
 ] as const;
 
-const MORE_NAV = [
-  { href: "/library", label: "My Library", icon: Heart },
-  { href: "/near-me", label: "Near Me", icon: MapPin },
-  { href: "/community", label: "Community", icon: MessageSquare },
-] as const;
-
-function isActive(pathname: string, href: string) {
-  if (href === "/community") {
-    return pathname === "/community" || pathname.startsWith("/community/");
-  }
-  return pathname === href;
+function isNavActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function AppShell({
@@ -44,7 +35,6 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const moreActive = MORE_NAV.some((n) => isActive(pathname, n.href));
 
   async function handleLogout() {
     const supabase = createClient();
@@ -92,71 +82,38 @@ export function AppShell({
         </span>
       </div>
 
-      <nav className="mx-auto mt-4 hidden max-w-6xl flex-wrap justify-center gap-2 px-4 md:flex">
+      <nav className="mx-auto mt-4 hidden max-w-5xl justify-center overflow-x-auto px-4 md:flex">
         <div className="tabs tabs-boxed gap-1 bg-base-100 p-1 shadow-sm">
-          {PRIMARY_NAV.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={`tab gap-2 font-medium ${isActive(pathname, href) ? "tab-active" : ""}`}
-            >
-              <Icon className="h-4 w-4" aria-hidden />
-              {label}
-            </Link>
-          ))}
-        </div>
-        <div className="tabs tabs-boxed gap-1 bg-base-100 p-1 shadow-sm">
-          {MORE_NAV.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={`tab gap-2 font-medium ${isActive(pathname, href) ? "tab-active" : ""}`}
-            >
-              <Icon className="h-4 w-4" aria-hidden />
-              {label}
-            </Link>
-          ))}
+          {NAV.map(({ href, label, icon: Icon }) => {
+            const active = isNavActive(pathname, href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`tab gap-2 font-medium ${active ? "tab-active" : ""}`}
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+                {label}
+              </Link>
+            );
+          })}
         </div>
       </nav>
 
       <nav className="btm-nav btm-nav-md btm-nav-safe fixed bottom-0 left-0 right-0 z-40 border-t border-base-300 bg-base-100 md:hidden">
-        {PRIMARY_NAV.map(({ href, label, icon: Icon }) => (
+        {NAV.map(({ href, shortLabel, icon: Icon }) => (
           <Link
             key={href}
             href={href}
-            className={isActive(pathname, href) ? "active text-primary" : ""}
+            className={isNavActive(pathname, href) ? "active text-primary" : ""}
           >
             <Icon className="h-5 w-5" aria-hidden />
-            <span className="btm-nav-label text-xs">{label}</span>
+            <span className="btm-nav-label text-[10px]">{shortLabel}</span>
           </Link>
         ))}
-        <div
-          className={`dropdown dropdown-top dropdown-end ${moreActive ? "text-primary" : ""}`}
-        >
-          <div tabIndex={0} role="button" className="flex flex-col items-center gap-0.5">
-            <MoreHorizontal className="h-5 w-5" aria-hidden />
-            <span className="btm-nav-label text-xs">More</span>
-          </div>
-          <ul
-            tabIndex={0}
-            className="dropdown-content menu z-50 mb-2 w-52 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
-          >
-            {MORE_NAV.map(({ href, label, icon: Icon }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  className={isActive(pathname, href) ? "active font-semibold" : ""}
-                >
-                  <Icon className="h-4 w-4" aria-hidden />
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
       </nav>
 
-      <main className="container mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-6 md:pb-8">
+      <main className="container mx-auto max-w-6xl px-4 py-6 pb-32 sm:px-6 md:pb-8">
         {children}
       </main>
     </div>
